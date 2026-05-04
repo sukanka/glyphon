@@ -1,6 +1,7 @@
 use crate::{
-    text_render::GlyphonCacheKey, Cache, ContentType, FontSystem, GlyphDetails, GpuCacheStatus,
-    RasterizeCustomGlyphRequest, RasterizedCustomGlyph, SwashCache, SHADOW_MARGIN_PX,
+    text_render::{pad_image_data, GlyphonCacheKey},
+    Cache, ContentType, FontSystem, GlyphDetails, GpuCacheStatus, RasterizeCustomGlyphRequest,
+    RasterizedCustomGlyph, SwashCache, SHADOW_MARGIN_PX,
 };
 use etagere::{size2, Allocation, BucketedAtlasAllocator};
 use lru::LruCache;
@@ -132,16 +133,21 @@ impl InnerAtlas {
             let (image_data, width, height) = match cache_key {
                 GlyphonCacheKey::Text(cache_key) => {
                     let image = cache.get_image_uncached(font_system, cache_key).unwrap();
-                    let width = image.placement.width as usize;
-                    let height = image.placement.height as usize;
+                    let ow = image.placement.width as u16;
+                    let oh = image.placement.height as u16;
+                    let pw = ow + 2 * SHADOW_MARGIN_PX;
+                    let ph = oh + 2 * SHADOW_MARGIN_PX;
+                    let data = pad_image_data(&image.data, ow, oh, self.kind.as_content_type());
 
-                    (image.data, width, height)
+                    (data, pw as usize, ph as usize)
                 }
                 GlyphonCacheKey::Custom(cache_key) => {
+                    let pw = cache_key.width + 2 * SHADOW_MARGIN_PX;
+                    let ph = cache_key.height + 2 * SHADOW_MARGIN_PX;
                     let input = RasterizeCustomGlyphRequest {
                         id: cache_key.glyph_id,
-                        width: cache_key.width,
-                        height: cache_key.height,
+                        width: pw,
+                        height: ph,
                         x_bin: cache_key.x_bin,
                         y_bin: cache_key.y_bin,
                         scale: scale_factor,
@@ -154,11 +160,14 @@ impl InnerAtlas {
                     // Sanity checks on the rasterizer output
                     rasterized_glyph.validate(&input, Some(self.kind.as_content_type()));
 
-                    (
-                        rasterized_glyph.data,
-                        cache_key.width as usize,
-                        cache_key.height as usize,
-                    )
+                    let data = pad_image_data(
+                        &rasterized_glyph.data,
+                        cache_key.width,
+                        cache_key.height,
+                        self.kind.as_content_type(),
+                    );
+
+                    (data, pw as usize, ph as usize)
                 }
             };
 

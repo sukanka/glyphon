@@ -12,7 +12,7 @@ use crate::SHADOW_MARGIN_PX;
 
 const M: u16 = SHADOW_MARGIN_PX;
 
-fn pad_image_data(src: &[u8], w: u16, h: u16, ty: ContentType) -> Vec<u8> {
+pub(crate) fn pad_image_data(src: &[u8], w: u16, h: u16, ty: ContentType) -> Vec<u8> {
     if w == 0 || h == 0 {
         return Vec::new();
     }
